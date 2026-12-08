@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>電脳宝くじ 抽選会</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Orbitron:wght@500;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05060d; --line: #1c2a4a; --cyan: #19f0ff; --magenta: #ff2bd6; --yellow: #f6ff4a;
+    --text: #d8e6ff; --dim: #6f83ad; --danger: #ff4d6d;
+    --jp: 'DotGothic16', 'Hiragino Kaku Gothic ProN', sans-serif;
+    --en: 'Orbitron', 'Share Tech Mono', monospace;
+    --mono: 'Share Tech Mono', 'Menlo', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; color: var(--text); font-family: var(--jp); overflow: hidden; }
+  .hidden { display: none !important; }
+
+  /* ================= 管理パネル（録画しない画面） ================= */
+  #panel { height: 100%; overflow: auto; padding: 32px; background: var(--bg); }
+  #panel .box { max-width: 640px; margin: 0 auto; border: 1px solid var(--line); padding: 24px; }
+  #panel h1 { font-size: 22px; color: var(--cyan); margin-bottom: 4px; }
+  #panel .cap { font-family: var(--mono); font-size: 12px; color: var(--dim); margin-bottom: 20px; }
+  #panel label { display: block; font-size: 13px; margin-bottom: 6px; }
+  #panel input { width: 100%; padding: 10px; background: #070a16; border: 1px solid var(--line); color: #fff; font-family: var(--mono); font-size: 15px; }
+  #panel button { margin-top: 14px; margin-right: 8px; padding: 10px 18px; border: 1px solid var(--cyan); background: rgba(25,240,255,.12); color: #fff; font-family: var(--jp); font-size: 15px; cursor: pointer; }
+  #panel button.warn { border-color: var(--yellow); background: rgba(246,255,74,.10); }
+  #panel button[disabled] { opacity: .4; cursor: default; }
+  #panel table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+  #panel td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  #panel td:first-child { color: var(--dim); width: 9em; }
+  #panel .msg { margin-top: 12px; color: var(--danger); font-size: 13px; min-height: 1em; }
+  #panel .keys { margin-top: 20px; font-size: 12px; color: var(--dim); line-height: 1.9; }
+  #panel kbd { font-family: var(--mono); border: 1px solid var(--line); padding: 0 6px; color: var(--text); }
+
+  /* ================= ステージ（1920×1080 を画面に合わせて拡縮） ================= */
+  #stageWrap { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; }
+  #stage {
+    width: 1920px; height: 1080px; flex: none; position: relative; overflow: hidden; transform-origin: center center;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(25,240,255,.10), transparent 60%),
+      radial-gradient(circle at 88% 85%, rgba(255,43,214,.14), transparent 40%),
+      var(--bg);
+  }
+  #stage::before { /* グリッド床 */
+    content: ''; position: absolute; left: -50%; right: -50%; bottom: -10%; height: 55%;
+    background-image:
+      linear-gradient(rgba(25,240,255,.35) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(25,240,255,.35) 2px, transparent 2px);
+    background-size: 80px 80px;
+    transform: perspective(600px) rotateX(62deg); transform-origin: center top;
+    mask-image: linear-gradient(to bottom, transparent, #000 60%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 60%);
+    animation: floor 6s linear infinite; opacity: .5;
+  }
+  @keyframes floor { from { background-position: 0 0; } to { background-position: 0 80px; } }
+  #stage::after { /* 走査線 */
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 2px, transparent 2px 5px);
+  }
+
+  .s-top { position: absolute; top: 48px; left: 72px; right: 72px; display: flex; justify-content: space-between; align-items: baseline; z-index: 2; }
+  .s-logo { font-size: 54px; letter-spacing: .1em; color: #fff; text-shadow: 0 0 10px var(--cyan), 0 0 30px rgba(25,240,255,.6); }
+  .s-logo small { font-size: 28px; color: var(--magenta); text-shadow: 0 0 10px var(--magenta); margin-left: 16px; }
+  .s-sys { font-family: var(--mono); font-size: 20px; color: var(--dim); letter-spacing: .15em; text-align: right; }
+
+  .scene { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1; }
+
+  /* オープニング・等級タイトル・終了 */
+  .title-main { font-size: 120px; letter-spacing: .12em; color: #fff; text-shadow: 0 0 14px var(--cyan), 0 0 50px rgba(25,240,255,.6); }
+  .title-sub { margin-top: 24px; font-family: var(--en); font-size: 34px; letter-spacing: .3em; color: var(--cyan); }
+  .title-amt { margin-top: 20px; font-family: var(--en); font-weight: 800; font-size: 64px; color: var(--yellow); text-shadow: 0 0 18px rgba(246,255,74,.7); }
+  .flicker { animation: flick .9s ease-out; }
+  @keyframes flick { 0% { opacity: 0; filter: blur(10px); } 20% { opacity: 1; } 30% { opacity: .2; } 45% { opacity: 1; filter: none; } 55% { opacity: .5; } 100% { opacity: 1; } }
+
+  /* 抽選ドラム */
+  .rank-label { font-size: 60px; color: var(--yellow); text-shadow: 0 0 14px rgba(246,255,74,.7); letter-spacing: .12em; }
+  .rank-label span { font-family: var(--en); font-size: 44px; color: #fff; margin-left: 28px; }
+  .reels { margin-top: 44px; display: flex; align-items: center; gap: 18px; }
+  .reel {
+    width: 150px; height: 210px; display: flex; align-items: center; justify-content: center;
+    border: 2px solid var(--line); background: linear-gradient(180deg, #02030a, #0b1230 50%, #02030a);
+    font-family: var(--en); font-weight: 800; font-size: 150px; color: rgba(216,230,255,.35);
+    box-shadow: inset 0 0 30px rgba(0,0,0,.9);
+  }
+  .reel.spin { color: rgba(25,240,255,.55); filter: blur(1.5px); }
+  .reel.stop { color: #fff; border-color: var(--cyan); filter: none; text-shadow: 0 0 12px var(--cyan), 0 0 40px rgba(25,240,255,.8); animation: hit .35s ease-out; }
+  .reel.kumi.stop { border-color: var(--magenta); text-shadow: 0 0 12px var(--magenta), 0 0 40px rgba(255,43,214,.8); }
+  @keyframes hit { 0% { transform: scale(1.12); background: rgba(25,240,255,.35); } 100% { transform: scale(1); } }
+  .reel-unit { font-size: 80px; color: var(--magenta); margin: 0 26px 0 4px; text-shadow: 0 0 10px var(--magenta); }
+
+  .progress { margin-top: 36px; font-family: var(--mono); font-size: 26px; color: var(--dim); letter-spacing: .15em; }
+
+  /* 発表済みの番号 */
+  .board { margin-top: 30px; width: 1600px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; max-height: 250px; overflow: hidden; }
+  .chip { font-family: var(--en); border: 1px solid var(--line); background: rgba(7,10,24,.85); padding: 6px 16px; font-size: 26px; color: #fff; }
+  .chip b { color: var(--magenta); font-weight: 500; }
+  .board.dense .chip { font-size: 18px; padding: 4px 10px; }
+
+  /* 終了画面の一覧 */
+  .summary { margin-top: 36px; width: 1640px; max-height: 640px; overflow: hidden; column-width: 380px; column-gap: 40px; }
+  .sum-group { break-inside: avoid; margin-bottom: 22px; }
+  .sum-group h3 { font-size: 30px; color: var(--yellow); margin-bottom: 8px; font-weight: normal; }
+  .sum-group h3 span { font-family: var(--en); font-size: 22px; color: #fff; margin-left: 12px; }
+  .sum-group div { font-family: var(--en); font-size: 24px; line-height: 1.5; color: #fff; }
+  .sum-group div b { color: var(--magenta); font-weight: 500; }
+  .summary.dense .sum-group div { font-size: 17px; }
+
+  .hint { position: absolute; bottom: 24px; right: 32px; z-index: 3; font-family: var(--mono); font-size: 18px; color: var(--dim); background: rgba(0,0,0,.6); padding: 8px 14px; border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<!-- ================= 管理パネル ================= -->
+<section id="panel">
+  <div class="box">
+    <h1>電脳宝くじ 抽選コントロール</h1>
+    <p class="cap">ADMIN ONLY // この画面は録画しません</p>
+
+    <div id="loginBox">
+      <label for="inKey">管理キー（ADMIN_KEY）</label>
+      <input id="inKey" type="password" autocomplete="off">
+      <button id="btnLogin">接続</button>
+    </div>
+
+    <div id="infoBox" class="hidden">
+      <table>
+        <tr><td>参加数</td><td id="iCount"></td></tr>
+        <tr><td>締め切り</td><td id="iDeadline"></td></tr>
+        <tr><td>状態</td><td id="iState"></td></tr>
+        <tr><td>賞金設定</td><td id="iPrizes"></td></tr>
+      </table>
+      <button id="btnDraw">抽選を確定して演出へ</button>
+      <button id="btnPublish" class="warn">結果を公開</button>
+      <button id="btnReload">再読み込み</button>
+    </div>
+
+    <p id="panelMsg" class="msg"></p>
+
+    <div class="keys">
+      演出中の操作：
+      <kbd>Enter</kbd> / <kbd>Space</kbd> 次へ ／
+      <kbd>F</kbd> 全画面 ／
+      <kbd>H</kbd> 操作ヒント表示 ／
+      <kbd>Esc</kbd> パネルに戻る<br>
+      抽選は1回だけ確定されます。確定後は何度でも同じ結果で演出を再生できます（撮り直し用）。
+    </div>
+  </div>
+</section>
+
+<!-- ================= ステージ ================= -->
+<div id="stageWrap" class="hidden">
+  <div id="stage">
+    <div class="s-top">
+      <div class="s-logo">電脳宝くじ<small>抽選会</small></div>
+      <div class="s-sys">NIHON DENNO YOKOCHO<br>LOTTERY DRAW SYSTEM</div>
+    </div>
+    <div id="scene" class="scene"></div>
+    <div id="hint" class="hint hidden">Enter: 次へ　F: 全画面　H: ヒント　Esc: 戻る</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ▼ GAS をウェブアプリとしてデプロイした URL に置き換える
+  var GAS_URL = 'PASTE_GAS_WEB_APP_URL_HERE';
+
+  var ERR = {
+    ADMIN_AUTH: '管理キーが違います。',
+    CONFIG_ERROR: 'Config シートの DEADLINE を確認してください。',
+    NOT_CLOSED: 'まだ締め切り前です。締め切り後に抽選できます。',
+    NO_PRIZES: 'Prizes シートに有効な賞金設定がありません。',
+    NO_ENTRIES: '参加者がいません。',
+    NOT_DRAWN: '抽選がまだ確定していません。',
+    BUSY: '処理が混み合っています。少し待って再度お試しください。',
+    SERVER_ERROR: 'サーバーでエラーが発生しました。',
+    NETWORK: '通信に失敗しました。'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var adminKey = '';
+  var info = null;
+  var armed = { draw: false, publish: false };
+
+  /* ---------- 通信 ---------- */
+  function api(body) {
+    body.adminKey = adminKey;
+    return fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: 'NETWORK' }; });
+  }
+  function msg(t) { $('panelMsg').textContent = t || ''; }
+  function errText(code) { return ERR[code] || ERR.SERVER_ERROR; }
+
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    var j = new Date(d.getTime() + 9 * 3600 * 1000);
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return j.getUTCFullYear() + '/' + p(j.getUTCMonth() + 1) + '/' + p(j.getUTCDate()) + ' ' + p(j.getUTCHours()) + ':' + p(j.getUTCMinutes()) + ' JST';
+  }
+
+  /* ---------- 管理パネル ---------- */
+  function loadInfo() {
+    msg('');
+    return api({ action: 'adminInfo' }).then(function (r) {
+      if (!r.ok) { msg(errText(r.error)); return false; }
+      info = r;
+      $('iCount').textContent = r.entryCount + ' 人';
+      $('iDeadline').textContent = fmtDate(r.deadline) + (r.closed ? '（締め切り済み）' : '（受付中）');
+      $('iState').textContent = r.published ? '抽選済み・結果公開済み' : (r.drawn ? '抽選済み・未公開' : '未抽選');
+      $('iPrizes').textContent = r.prizes.map(function (p) { return p.label + ' ' + p.count + '本 ' + p.amount + 'USDT'; }).join(' ／ ') || '（未設定）';
+      $('btnDraw').textContent = r.drawn ? '演出を再生（抽選済み）' : '抽選を確定して演出へ';
+      $('btnDraw').disabled = !r.closed;
+      $('btnPublish').disabled = !r.drawn || r.published;
+      disarm();
+      $('loginBox').classList.add('hidden');
+      $('infoBox').classList.remove('hidden');
+      return true;
+    });
+  }
+
+  function disarm() {
+    armed.draw = armed.publish = false;
+    if (info) {
+      $('btnDraw').textContent = info.drawn ? '演出を再生（抽選済み）' : '抽選を確定して演出へ';
+      $('btnPublish').textContent = '結果を公開';
+    }
+  }
+
+  $('btnLogin').addEventListener('click', function () {
+    adminKey = $('inKey').value.trim();
+    if (!adminKey) return msg('管理キーを入力してください。');
+    this.disabled = true;
+    var btn = this;
+    loadInfo().then(function () { btn.disabled = false; });
+  });
+  $('inKey').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnLogin').click(); });
+  $('btnReload').addEventListener('click', loadInfo);
+
+  $('btnDraw').addEventListener('click', function () {
+    // 未抽選のときだけ2段階で確定（誤操作防止）
+    if (!info.drawn && !armed.draw) {
+      armed.draw = true;
+      this.textContent = 'もう一度押すと抽選を確定します';
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    msg('抽選データを取得中…');
+    api({ action: 'adminDraw' }).then(function (r) {
+      btn.disabled = false;
+      if (!r.ok) { disarm(); return msg(errText(r.error)); }
+      msg('');
+      info.drawn = true;
+      startShow(r.results, r.entryCount);
+    });
+  });
+
+  $('btnPublish').addEventListener('click', function () {
+    if (!armed.publish) {
+      armed.publish = true;
+      this.textContent = 'もう一度押すと参加者に公開します';
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    api({ action: 'adminPublish' }).then(function (r) {
+      if (!r.ok) { btn.disabled = false; disarm(); return msg(errText(r.error)); }
+      loadInfo().then(function () { msg('結果を公開しました。参加者の画面に当選・はずれが表示されます。'); });
+    });
+  });
+
+  /* ---------- ステージの拡縮 ---------- */
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    $('stage').style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+
+  /* ---------- 演出 ---------- */
+  var steps = [];      // 再生する場面の列
+  var cursor = -1;
+  var busy = false;
+  var groups = [];
+  var spinTimers = [];
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function buildSteps(results, entryCount) {
+    // results は下位の等級から並んでいる
+    groups = [];
+    results.forEach(function (r) {
+      var g = groups[groups.length - 1];
+      if (!g || g.order !== r.order) { g = { order: r.order, label: r.label, amount: r.amount, items: [] }; groups.push(g); }
+      g.items.push(r);
+    });
+    var list = [{ type: 'opening', entryCount: entryCount }];
+    groups.forEach(function (g, gi) {
+      list.push({ type: 'rankTitle', group: g });
+      g.items.forEach(function (it, ii) { list.push({ type: 'reveal', group: g, index: ii, gi: gi }); });
+    });
+    list.push({ type: 'ending' });
+    return list;
+  }
+
+  function startShow(results, entryCount) {
+    steps = buildSteps(results || [], entryCount || 0);
+    cursor = -1;
+    busy = false;
+    $('panel').classList.add('hidden');
+    $('stageWrap').classList.remove('hidden');
+    fit();
+    next();
+  }
+
+  function stopShow() {
+    clearSpins();
+    busy = false;
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    $('stageWrap').classList.add('hidden');
+    $('panel').classList.remove('hidden');
+    loadInfo();
+  }
+
+  function clearSpins() {
+    spinTimers.forEach(function (t) { clearInterval(t); clearTimeout(t); });
+    spinTimers = [];
+  }
+
+  function next() {
+    if (busy || cursor >= steps.length - 1) return;
+    cursor++;
+    var st = steps[cursor];
+    var scene = $('scene');
+    scene.textContent = '';
+    if (st.type === 'opening') renderOpening(scene, st);
+    else if (st.type === 'rankTitle') renderRankTitle(scene, st.group);
+    else if (st.type === 'reveal') renderReveal(scene, st);
+    else renderEnding(scene);
+  }
+
+  function renderOpening(scene, st) {
+    var a = el('div', 'title-main flicker', '抽選を開始します');
+    var b = el('div', 'title-sub', 'ENTRIES : ' + st.entryCount);
+    scene.appendChild(a); scene.appendChild(b);
+  }
+
+  function renderRankTitle(scene, g) {
+    scene.appendChild(el('div', 'title-main flicker', g.label + ' 発表'));
+    scene.appendChild(el('div', 'title-amt', g.amount + ' USDT'));
+    scene.appendChild(el('div', 'title-sub', g.items.length + ' WINNER' + (g.items.length > 1 ? 'S' : '')));
+  }
+
+  function chip(it) {
+    var c = el('div', 'chip');
+    var b = el('b', '', it.kumi + '組 ');
+    c.appendChild(b);
+    c.appendChild(document.createTextNode(it.number));
+    return c;
+  }
+
+  function renderReveal(scene, st) {
+    var g = st.group, it = g.items[st.index];
+    var label = el('div', 'rank-label', g.label);
+    label.appendChild(el('span', '', g.amount + ' USDT'));
+    scene.appendChild(label);
+
+    var reels = el('div', 'reels');
+    var digits = (it.kumi + it.number).split('');
+    var cells = digits.map(function (d, i) {
+      var r = el('div', 'reel' + (i < 2 ? ' kumi' : ''), '0');
+      reels.appendChild(r);
+      if (i === 1) reels.appendChild(el('div', 'reel-unit', '組'));
+      return r;
+    });
+    scene.appendChild(reels);
+    scene.appendChild(el('div', 'progress', g.label + '  ' + (st.index + 1) + ' / ' + g.items.length));
+
+    var board = el('div', 'board' + (g.items.length > 24 ? ' dense' : ''));
+    for (var i = 0; i < st.index; i++) board.appendChild(chip(g.items[i]));
+    scene.appendChild(board);
+
+    // 回転 → 左から1桁ずつ停止
+    busy = true;
+    clearSpins();
+    var spins = cells.map(function (c) {
+      c.classList.add('spin');
+      var t = setInterval(function () { c.textContent = String(Math.floor(Math.random() * 10)); }, 45);
+      spinTimers.push(t);
+      return t;
+    });
+    var first = 900, gap = st.index === 0 && g.order === 1 ? 900 : 420; // 1等は溜めを長く
+    cells.forEach(function (c, i) {
+      spinTimers.push(setTimeout(function () {
+        clearInterval(spins[i]);
+        c.classList.remove('spin');
+        c.classList.add('stop');
+        c.textContent = digits[i];
+        if (i === cells.length - 1) {
+          setTimeout(function () { clearSpins(); busy = false; board.appendChild(chip(it)); }, 350);
+        }
+      }, first + gap * i));
+    });
+  }
+
+  function renderEnding(scene) {
+    scene.appendChild(el('div', 'title-main flicker', '抽選終了'));
+    var total = 0;
+    groups.forEach(function (g) { total += g.items.length; });
+    var sum = el('div', 'summary' + (total > 40 ? ' dense' : ''));
+    groups.slice().sort(function (a, b) { return a.order - b.order; }).forEach(function (g) {
+      var box = el('div', 'sum-group');
+      var h = el('h3', '', g.label);
+      h.appendChild(el('span', '', g.amount + ' USDT'));
+      box.appendChild(h);
+      g.items.forEach(function (it) {
+        var row = el('div');
+        row.appendChild(el('b', '', it.kumi + '組 '));
+        row.appendChild(document.createTextNode(it.number));
+        box.appendChild(row);
+      });
+      sum.appendChild(box);
+    });
+    scene.appendChild(sum);
+  }
+
+  /* ---------- キー操作 ---------- */
+  document.addEventListener('keydown', function (e) {
+    if ($('stageWrap').classList.contains('hidden')) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {});
+      else document.exitFullscreen().catch(function () {});
+    }
+    else if (e.key === 'h' || e.key === 'H') $('hint').classList.toggle('hidden');
+    else if (e.key === 'Escape') stopShow();
+  });
+  document.addEventListener('fullscreenchange', fit);
+
+  if (GAS_URL.indexOf('https://') !== 0) msg('GAS_URL が未設定です。');
+})();
+</script>
+</body>
+</html>

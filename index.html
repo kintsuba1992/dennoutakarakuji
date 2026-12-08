@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>電脳宝くじ 売り場</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Orbitron:wght@500;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05060d;
+    --panel: #0b0f1f;
+    --line: #1c2a4a;
+    --cyan: #19f0ff;
+    --magenta: #ff2bd6;
+    --yellow: #f6ff4a;
+    --text: #d8e6ff;
+    --dim: #6f83ad;
+    --danger: #ff4d6d;
+    --jp: 'DotGothic16', 'Hiragino Kaku Gothic ProN', sans-serif;
+    --en: 'Orbitron', 'Share Tech Mono', monospace;
+    --mono: 'Share Tech Mono', 'Menlo', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: var(--jp); }
+  body {
+    min-height: 100vh;
+    padding: 18px 16px calc(28px + env(safe-area-inset-bottom));
+    background-image:
+      linear-gradient(rgba(25, 240, 255, .05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(25, 240, 255, .05) 1px, transparent 1px);
+    background-size: 22px 22px;
+    overflow-x: hidden;
+  }
+  body::after { /* 走査線 */
+    content: ''; position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
+  }
+  .wrap { max-width: 440px; margin: 0 auto; }
+
+  /* ---------- ヘッダー ---------- */
+  header { text-align: center; margin-bottom: 14px; }
+  .sys { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: .12em; }
+  .logo {
+    position: relative; display: inline-block; margin: 6px 0 2px;
+    font-size: 34px; letter-spacing: .08em; color: #fff;
+    text-shadow: 0 0 6px var(--cyan), 0 0 18px rgba(25,240,255,.6);
+  }
+  .logo::before, .logo::after {
+    content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%; overflow: hidden;
+  }
+  .logo::before { color: var(--magenta); clip-path: inset(0 0 60% 0); transform: translate(-2px, 0); animation: glitch 3.2s infinite steps(1); opacity: .8; }
+  .logo::after  { color: var(--cyan);    clip-path: inset(55% 0 0 0); transform: translate(2px, 0);  animation: glitch 2.7s infinite steps(1) reverse; opacity: .8; }
+  @keyframes glitch {
+    0%, 86%, 100% { transform: translate(0, 0); }
+    88% { transform: translate(-3px, 1px); }
+    92% { transform: translate(3px, -1px); }
+    96% { transform: translate(-1px, 0); }
+  }
+  .sub { font-family: var(--en); font-size: 10px; letter-spacing: .3em; color: var(--cyan); }
+  .deadline {
+    margin-top: 10px; display: inline-block; padding: 4px 10px;
+    border: 1px solid var(--line); font-family: var(--mono); font-size: 12px; color: var(--yellow);
+  }
+
+  /* ---------- パネル ---------- */
+  .panel {
+    background: linear-gradient(180deg, rgba(11,15,31,.96), rgba(5,6,13,.96));
+    border: 1px solid var(--line); padding: 16px; margin-bottom: 14px; position: relative;
+  }
+  .panel::before {
+    content: ''; position: absolute; top: -1px; left: -1px; width: 14px; height: 14px;
+    border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan);
+  }
+  .panel h2 { font-size: 15px; color: var(--cyan); margin-bottom: 10px; letter-spacing: .1em; }
+  .note { font-size: 12px; color: var(--dim); line-height: 1.7; }
+  .hidden { display: none !important; }
+
+  /* ---------- フォーム ---------- */
+  label { display: block; font-size: 13px; margin: 12px 0 6px; }
+  .field { display: flex; align-items: center; border: 1px solid var(--line); background: #070a16; }
+  .field:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), 0 0 12px rgba(25,240,255,.35); }
+  .field .pre { padding: 0 0 0 12px; font-family: var(--mono); color: var(--dim); font-size: 16px; }
+  .field input {
+    flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff;
+    font-family: var(--mono); font-size: 16px; padding: 12px; /* 16px：iOSの自動ズーム防止 */
+  }
+  .field input.jp { font-family: var(--jp); }
+  .count { text-align: right; font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 4px; }
+  .btn {
+    width: 100%; margin-top: 16px; padding: 14px; border: 1px solid var(--cyan); cursor: pointer;
+    background: linear-gradient(90deg, rgba(25,240,255,.18), rgba(255,43,214,.18));
+    color: #fff; font-family: var(--jp); font-size: 17px; letter-spacing: .2em;
+    text-shadow: 0 0 6px var(--cyan);
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .msg { margin-top: 12px; font-size: 13px; line-height: 1.6; color: var(--danger); min-height: 1em; }
+
+  /* ---------- 結果バナー ---------- */
+  .result { text-align: center; padding: 18px 12px; border: 1px solid var(--line); margin-bottom: 14px; }
+  .result.win { border-color: var(--yellow); box-shadow: 0 0 24px rgba(246,255,74,.25) inset; }
+  .result .big { font-size: 26px; letter-spacing: .1em; }
+  .result.win .big { color: var(--yellow); text-shadow: 0 0 10px rgba(246,255,74,.8); }
+  .result.lose .big { color: var(--dim); }
+  .result .amt { font-family: var(--en); font-size: 22px; margin-top: 6px; color: #fff; }
+  .result .note { margin-top: 8px; }
+
+  /* ---------- データチケット ---------- */
+  .ticket {
+    position: relative; overflow: hidden; padding: 16px 16px 14px;
+    border: 1px solid var(--cyan);
+    background:
+      radial-gradient(circle at 85% 15%, rgba(255,43,214,.22), transparent 45%),
+      radial-gradient(circle at 10% 90%, rgba(25,240,255,.18), transparent 50%),
+      #070a18;
+    box-shadow: 0 0 18px rgba(25,240,255,.25), inset 0 0 30px rgba(25,240,255,.08);
+    animation: issue .7s ease-out;
+  }
+  @keyframes issue { from { opacity: 0; transform: translateY(8px) scale(.98); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+  .ticket::after { /* 光の帯 */
+    content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.10), transparent);
+    animation: sweep 4.5s infinite;
+  }
+  @keyframes sweep { 0%, 70% { left: -60%; } 100% { left: 130%; } }
+  .t-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .t-title { font-size: 16px; letter-spacing: .15em; color: #fff; }
+  .t-en { font-family: var(--en); font-size: 9px; letter-spacing: .25em; color: var(--magenta); }
+  .t-body { display: flex; gap: 14px; align-items: center; margin: 14px 0 12px; }
+  .t-num { flex: 1; min-width: 0; }
+  .t-kumi { font-size: 15px; color: var(--magenta); }
+  .t-kumi b { font-family: var(--en); font-size: 26px; color: #fff; text-shadow: 0 0 8px var(--magenta); margin-right: 2px; }
+  .t-no {
+    font-family: var(--en); font-weight: 800; font-size: 38px; letter-spacing: .06em; color: #fff; line-height: 1.1;
+    text-shadow: 0 0 6px var(--cyan), 0 0 16px rgba(25,240,255,.7);
+  }
+  .t-code { width: 76px; height: 76px; flex: none; display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; padding: 4px; border: 1px solid var(--line); background: #03050c; }
+  .t-code i { display: block; background: transparent; }
+  .t-code i.on { background: var(--cyan); box-shadow: 0 0 3px var(--cyan); }
+  .t-code i.on.m { background: var(--magenta); box-shadow: 0 0 3px var(--magenta); }
+  .t-foot { border-top: 1px dashed var(--line); padding-top: 10px; font-size: 12px; line-height: 1.8; }
+  .t-foot .k { color: var(--dim); display: inline-block; width: 4.5em; }
+  .t-foot .v { font-family: var(--mono); word-break: break-all; }
+  .t-foot .v.jp { font-family: var(--jp); }
+  .t-serial { margin-top: 6px; font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: .12em; }
+
+  /* ---------- 賞金表 ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--dim); font-weight: normal; font-size: 11px; }
+  td.r, th.r { text-align: right; font-family: var(--mono); }
+  td.amt { color: var(--yellow); }
+
+  /* ---------- 読み込み ---------- */
+  .loading { text-align: center; padding: 40px 0; font-family: var(--mono); color: var(--cyan); letter-spacing: .2em; }
+  .loading span { animation: blink 1s infinite steps(1); }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="sys">&gt; NIHON DENNO YOKOCHO // LOTTERY TERMINAL</div>
+    <h1 class="logo" data-text="電脳宝くじ">電脳宝くじ</h1>
+    <div class="sub">DENNOU TAKARAKUJI</div>
+    <div id="deadline" class="deadline hidden"></div>
+  </header>
+
+  <div id="vLoading" class="loading">CONNECTING<span>_</span></div>
+
+  <section id="vError" class="panel hidden">
+    <h2>// ERROR</h2>
+    <p id="errText" class="note"></p>
+  </section>
+
+  <section id="vResult" class="result hidden"></section>
+
+  <section id="vForm" class="panel hidden">
+    <h2>// 発券ターミナル</h2>
+    <p class="note">参加無料・1人1枚。Telegramの@ユーザー名と名前を入力してください。入力した@ユーザー名が、このTelegramアカウントと一致した場合のみ発券されます。</p>
+    <form id="form" novalidate autocomplete="off">
+      <label for="inUser">Telegram @ユーザー名</label>
+      <div class="field"><span class="pre">@</span><input id="inUser" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="33" placeholder="username"></div>
+      <label for="inName">名前</label>
+      <div class="field"><input id="inName" class="jp" type="text" maxlength="40" placeholder="表示用の名前"></div>
+      <div id="nameCount" class="count">0 / 20</div>
+      <button id="btnEntry" class="btn" type="submit">発券する</button>
+      <p id="formMsg" class="msg"></p>
+    </form>
+  </section>
+
+  <section id="vClosed" class="panel hidden">
+    <h2>// 受付終了</h2>
+    <p class="note">エントリーの受付は締め切りました。抽選結果の公開までお待ちください。</p>
+  </section>
+
+  <section id="vTicket" class="hidden">
+    <div class="ticket">
+      <div class="t-head">
+        <div class="t-title">電脳宝くじ</div>
+        <div class="t-en">DATA TICKET</div>
+      </div>
+      <div class="t-body">
+        <div class="t-num">
+          <div class="t-kumi"><b id="tKumi">--</b>組</div>
+          <div id="tNo" class="t-no">------</div>
+        </div>
+        <div id="tCode" class="t-code" aria-hidden="true"></div>
+      </div>
+      <div class="t-foot">
+        <div><span class="k">名前</span><span id="tName" class="v jp"></span></div>
+        <div><span class="k">ID</span><span id="tUser" class="v"></span></div>
+        <div><span class="k">発券</span><span id="tTime" class="v"></span></div>
+        <div id="tSerial" class="t-serial"></div>
+      </div>
+    </div>
+    <p id="ticketNote" class="note" style="margin-top:10px;text-align:center;"></p>
+  </section>
+
+  <section id="vPrizes" class="panel hidden" style="margin-top:14px;">
+    <h2>// 賞金</h2>
+    <table>
+      <thead><tr><th>等級</th><th class="r">本数</th><th class="r">賞金</th></tr></thead>
+      <tbody id="prizeBody"></tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ▼ GAS をウェブアプリとしてデプロイした URL に置き換える
+  var GAS_URL = 'PASTE_GAS_WEB_APP_URL_HERE';
+  var NAME_MAX = 20;
+
+  var ERR = {
+    AUTH_FAILED: 'Telegramの認証に失敗しました。Botのメニューボタンから開き直してください。',
+    AUTH_EXPIRED: '認証の有効期限が切れました。一度閉じて、Botのメニューボタンから開き直してください。',
+    CONFIG_ERROR: '運営側の設定に不備があります。運営にお知らせください。',
+    CLOSED: 'エントリーの受付は締め切りました。',
+    NO_USERNAME: 'このTelegramアカウントには@ユーザー名が設定されていません。Telegramの設定で@ユーザー名を登録してから、開き直してください。',
+    INVALID_USERNAME: '@ユーザー名の形式が正しくありません（英数字とアンダーバー、5〜32文字）。',
+    USERNAME_MISMATCH: '入力した@ユーザー名が、このTelegramアカウントと一致しません。',
+    NAME_REQUIRED: '名前を入力してください。',
+    NAME_TOO_LONG: '名前は' + NAME_MAX + '文字以内で入力してください。',
+    BUSY: '混み合っています。少し待ってからもう一度お試しください。',
+    SOLD_OUT: '発券数の上限に達しました。',
+    SERVER_ERROR: 'サーバーでエラーが発生しました。少し待ってからもう一度お試しください。',
+    NETWORK: '通信に失敗しました。電波状況を確認して、もう一度お試しください。'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var initData = '';
+  var tg = null;
+
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+  function errMsg(code) { return ERR[code] || ERR.SERVER_ERROR; }
+
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var j = new Date(d.getTime() + 9 * 3600 * 1000); // JST 表示
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return j.getUTCFullYear() + '/' + p(j.getUTCMonth() + 1) + '/' + p(j.getUTCDate()) + ' ' + p(j.getUTCHours()) + ':' + p(j.getUTCMinutes());
+  }
+
+  function api(body) {
+    return fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // プリフライトを避ける
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: 'NETWORK' }; });
+  }
+
+  /* Telegram SDK を読み込む（読み込めない場合は URL のハッシュから initData を取得） */
+  function loadTelegram() {
+    return new Promise(function (resolve) {
+      if (window.Telegram && window.Telegram.WebApp) return resolve();
+      var s = document.createElement('script');
+      s.src = 'https://telegram.org/js/telegram-web-app.js';
+      s.onload = function () { resolve(); };
+      s.onerror = function () { resolve(); };
+      document.head.appendChild(s);
+      setTimeout(resolve, 5000);
+    });
+  }
+
+  function readInitData() {
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) {
+      tg = window.Telegram.WebApp;
+      try {
+        tg.ready(); tg.expand();
+        if (tg.setHeaderColor) tg.setHeaderColor('#05060d');
+        if (tg.setBackgroundColor) tg.setBackgroundColor('#05060d');
+      } catch (e) { /* 古いクライアントでは無視 */ }
+      return tg.initData;
+    }
+    try {
+      var h = new URLSearchParams(location.hash.slice(1));
+      return h.get('tgWebAppData') || '';
+    } catch (e) { return ''; }
+  }
+
+  function fatal(text) {
+    show('vLoading', false);
+    $('errText').textContent = text;
+    show('vError', true);
+  }
+
+  /* ---------- 描画 ---------- */
+  function renderPrizes(prizes) {
+    var body = $('prizeBody');
+    body.textContent = '';
+    if (!prizes || !prizes.length) { show('vPrizes', false); return; }
+    prizes.forEach(function (p) {
+      var tr = document.createElement('tr');
+      var a = document.createElement('td'); a.textContent = p.label;
+      var b = document.createElement('td'); b.className = 'r'; b.textContent = p.count + '本';
+      var c = document.createElement('td'); c.className = 'r amt'; c.textContent = p.amount + ' USDT';
+      tr.appendChild(a); tr.appendChild(b); tr.appendChild(c);
+      body.appendChild(tr);
+    });
+    show('vPrizes', true);
+  }
+
+  function renderCode(tid) {
+    var box = $('tCode');
+    box.textContent = '';
+    var hex = String(tid || '').padEnd(16, '0').slice(0, 16);
+    for (var i = 0; i < 16; i++) {
+      var n = parseInt(hex.charAt(i), 16) || 0;
+      for (var b = 0; b < 4; b++) {
+        var cell = document.createElement('i');
+        if (n & (1 << b)) cell.className = 'on' + ((i + b) % 5 === 0 ? ' m' : '');
+        box.appendChild(cell);
+      }
+    }
+  }
+
+  function renderTicket(t) {
+    $('tKumi').textContent = t.kumi;
+    $('tNo').textContent = t.number;
+    $('tName').textContent = t.name;
+    $('tUser').textContent = '@' + t.username;
+    $('tTime').textContent = fmtDate(t.issuedAt) + ' JST';
+    $('tSerial').textContent = 'SERIAL ' + String(t.tid).toUpperCase();
+    renderCode(t.tid);
+    show('vTicket', true);
+  }
+
+  function renderResult(res) {
+    var box = $('vResult');
+    box.textContent = '';
+    box.className = 'result ' + (res.win ? 'win' : 'lose');
+    var big = document.createElement('div'); big.className = 'big';
+    var note = document.createElement('p'); note.className = 'note';
+    if (res.win) {
+      big.textContent = res.label + ' 当選';
+      var amt = document.createElement('div'); amt.className = 'amt'; amt.textContent = res.amount + ' USDT';
+      note.textContent = 'おめでとうございます！ 運営からTelegramで個別にご連絡します。';
+      box.appendChild(big); box.appendChild(amt); box.appendChild(note);
+    } else {
+      big.textContent = 'はずれ';
+      note.textContent = '今回は当選しませんでした。ご参加ありがとうございました。';
+      box.appendChild(big); box.appendChild(note);
+    }
+    show('vResult', true);
+  }
+
+  function render(s) {
+    show('vLoading', false);
+    $('deadline').textContent = '締切 ' + fmtDate(s.deadline) + ' JST';
+    show('deadline', true);
+    renderPrizes(s.prizes);
+    show('vForm', false); show('vClosed', false); show('vTicket', false); show('vResult', false);
+
+    if (s.ticket) {
+      if (s.published && s.result) renderResult(s.result);
+      renderTicket(s.ticket);
+      $('ticketNote').textContent = s.published ? '' : '抽選は締め切り後に行います。結果はこの画面に表示されます。';
+    } else if (s.closed) {
+      show('vClosed', true);
+    } else {
+      show('vForm', true);
+    }
+  }
+
+  /* ---------- フォーム ---------- */
+  function nameLen() { return Array.from($('inName').value.trim()).length; }
+
+  $('inName').addEventListener('input', function () {
+    var n = nameLen();
+    $('nameCount').textContent = n + ' / ' + NAME_MAX;
+    $('nameCount').style.color = n > NAME_MAX ? 'var(--danger)' : '';
+  });
+  ['inUser', 'inName'].forEach(function (id) {
+    $(id).addEventListener('focus', function () {
+      var el = this;
+      setTimeout(function () { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300);
+    });
+  });
+
+  var sending = false;
+  $('form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (sending) return;
+    var user = $('inUser').value.trim().replace(/^@/, '');
+    var name = $('inName').value.trim();
+    var msg = $('formMsg');
+    msg.textContent = '';
+    if (!/^[A-Za-z0-9_]{5,32}$/.test(user)) { msg.textContent = ERR.INVALID_USERNAME; return; }
+    if (!name) { msg.textContent = ERR.NAME_REQUIRED; return; }
+    if (nameLen() > NAME_MAX) { msg.textContent = ERR.NAME_TOO_LONG; return; }
+
+    sending = true;
+    $('btnEntry').disabled = true;
+    $('btnEntry').textContent = '発券中…';
+    api({ action: 'entry', initData: initData, username: user, name: name }).then(function (r) {
+      if (r.ok) {
+        try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+        return refresh();
+      }
+      msg.textContent = errMsg(r.error);
+      if (r.error === 'CLOSED') refresh();
+    }).then(function () {
+      sending = false;
+      $('btnEntry').disabled = false;
+      $('btnEntry').textContent = '発券する';
+    });
+  });
+
+  function refresh() {
+    return api({ action: 'status', initData: initData }).then(function (s) {
+      if (!s.ok) return fatal(errMsg(s.error));
+      render(s);
+    });
+  }
+
+  /* ---------- 起動 ---------- */
+  loadTelegram().then(function () {
+    initData = readInitData();
+    if (!initData) return fatal('この画面はTelegramのBotのメニューボタンから開いてください。');
+    if (GAS_URL.indexOf('https://') !== 0) return fatal('GAS_URL が未設定です。');
+    refresh();
+  });
+})();
+</script>
+</body>
+</html>
