@@ -258,6 +258,8 @@
 
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
   function errMsg(code) { return ERR[code] || ERR.SERVER_ERROR; }
+  // 賞品の表示：数字なら「◯ USDT」、文字ならそのまま
+  function prizeText(v) { return typeof v === 'number' ? v + ' USDT' : String(v); }
 
   function fmtDate(iso) {
     var d = new Date(iso);
@@ -320,7 +322,7 @@
       var tr = document.createElement('tr');
       var a = document.createElement('td'); a.textContent = p.label;
       var b = document.createElement('td'); b.className = 'r'; b.textContent = p.count + '本';
-      var c = document.createElement('td'); c.className = 'r amt'; c.textContent = p.amount + ' USDT';
+      var c = document.createElement('td'); c.className = 'r amt'; c.textContent = prizeText(p.amount);
       tr.appendChild(a); tr.appendChild(b); tr.appendChild(c);
       body.appendChild(tr);
     });
@@ -360,7 +362,7 @@
     var note = document.createElement('p'); note.className = 'note';
     if (res.win) {
       big.textContent = res.label + ' 当選';
-      var amt = document.createElement('div'); amt.className = 'amt'; amt.textContent = res.amount + ' USDT';
+      var amt = document.createElement('div'); amt.className = 'amt'; amt.textContent = prizeText(res.amount);
       note.textContent = 'おめでとうございます！ 運営からTelegramで個別にご連絡します。';
       box.appendChild(big); box.appendChild(amt); box.appendChild(note);
     } else {

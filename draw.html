@@ -200,6 +200,8 @@
   }
   function msg(t) { $('panelMsg').textContent = t || ''; }
   function errText(code) { return ERR[code] || ERR.SERVER_ERROR; }
+  // 賞品の表示：数字なら「◯ USDT」、文字ならそのまま
+  function prizeText(v) { return typeof v === 'number' ? v + ' USDT' : String(v); }
 
   function fmtDate(iso) {
     var d = new Date(iso);
@@ -217,7 +219,7 @@
       $('iCount').textContent = r.entryCount + ' 人';
       $('iDeadline').textContent = fmtDate(r.deadline) + (r.closed ? '（締め切り済み）' : '（受付中）');
       $('iState').textContent = r.published ? '抽選済み・結果公開済み' : (r.drawn ? '抽選済み・未公開' : '未抽選');
-      $('iPrizes').textContent = r.prizes.map(function (p) { return p.label + ' ' + p.count + '本 ' + p.amount + 'USDT'; }).join(' ／ ') || '（未設定）';
+      $('iPrizes').textContent = r.prizes.map(function (p) { return p.label + ' ' + p.count + '本 ' + prizeText(p.amount); }).join(' ／ ') || '（未設定）';
       $('btnDraw').textContent = r.drawn ? '演出を再生（抽選済み）' : '抽選を確定して演出へ';
       $('btnDraw').disabled = !r.closed;
       $('btnPublish').disabled = !r.drawn || r.published;
@@ -361,7 +363,7 @@
 
   function renderRankTitle(scene, g) {
     scene.appendChild(el('div', 'title-main flicker', g.label + ' 発表'));
-    scene.appendChild(el('div', 'title-amt', g.amount + ' USDT'));
+    scene.appendChild(el('div', 'title-amt', prizeText(g.amount)));
     scene.appendChild(el('div', 'title-sub', g.items.length + ' WINNER' + (g.items.length > 1 ? 'S' : '')));
   }
 
@@ -376,7 +378,7 @@
   function renderReveal(scene, st) {
     var g = st.group, it = g.items[st.index];
     var label = el('div', 'rank-label', g.label);
-    label.appendChild(el('span', '', g.amount + ' USDT'));
+    label.appendChild(el('span', '', prizeText(g.amount)));
     scene.appendChild(label);
 
     var reels = el('div', 'reels');
@@ -425,7 +427,7 @@
     groups.slice().sort(function (a, b) { return a.order - b.order; }).forEach(function (g) {
       var box = el('div', 'sum-group');
       var h = el('h3', '', g.label);
-      h.appendChild(el('span', '', g.amount + ' USDT'));
+      h.appendChild(el('span', '', prizeText(g.amount)));
       box.appendChild(h);
       g.items.forEach(function (it) {
         var row = el('div');
